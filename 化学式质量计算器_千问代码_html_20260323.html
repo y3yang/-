@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>化学式质量计算器</title>
+    <!-- 引入 mathjs 用于精确计算 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/11.8.0/math.js"></script>
+    <style>
+        :root {
+            --primary-color: #2563eb;
+            --bg-color: #f8fafc;
+            --card-bg: #ffffff;
+            --text-color: #1e293b;
+            --error-color: #ef4444;
+            --success-color: #22c55e;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+            padding: 20px;
+            margin: 0;
+        }
+
+        .calculator-card {
+            background-color: var(--card-bg);
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 500px;
+            padding: 2rem;
+            border: 1px solid #e2e8f0;
+        }
+
+        h2 {
+            text-align: center;
+            color: var(--primary-color);
+            margin-bottom: 1.5rem;
+        }
+
+        .form-group {
+            margin-bottom: 1rem;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        input[type="text"],
+        input[type="number"] {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            box-sizing: border-box;
+            font-size: 1rem;
+            transition: border-color 0.2s;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+        }
+
+        .radio-group {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .radio-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            cursor: pointer;
+        }
+
+        button {
+            width: 100%;
+            padding: 0.75rem;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        button:hover {
+            background-color: #1d4ed8;
+        }
+
+        .result-container {
+            margin-top: 1.5rem;
+            padding-top: 1.5rem;
+            border-top: 1px solid #e2e8f0;
+            display: none; /* 默认隐藏 */
+        }
+
+        .result-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1rem;
+        }
+
+        .result-table th, .result-table td {
+            text-align: left;
+            padding: 0.75rem;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .result-table th {
+            background-color: #f1f5f9;
+            color: #64748b;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+        }
+
+        .error-msg {
+            color: var(--error-color);
+            font-size: 0.85rem;
+            margin-top: 0.5rem;
+            display: none;
+        }
+        
+        .total-mass-display {
+            text-align: right;
+            font-weight: bold;
+            color: var(--primary-color);
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="calculator-card">
+    <h2>🧪 化学式质量计算器</h2>
+    
+    <div class="form-group">
+        <label for="formula">化学式 (例如: H2O, CaCO3):</label>
+        <input type="text" id="formula" placeholder="输入化学式..." value="H2O">
+    </div>
+
+    <div class="form-group">
+        <label>计算模式:</label>
+        <div class="radio-group">
+            <label class="radio-item">
+                <input type="radio" name="calcMode" value="total" checked>
+                已知总质量
+            </label>
+            <label class="radio-item">
+                <input type="radio" name="calcMode" value="element">
+                已知某元素质量
+            </label>
+        </div>
+    </div>
+
+    <!-- 动态输入区域 -->
+    <div id="input-area-total" class="form-group">
+        <label for="totalMass">总质量 (g):</label>
+        <input type="number" id="totalMass" placeholder="例如: 100" step="any">
+    </div>
+
+    <div id="input-area-element" class="form-group" style="display: none;">
+        <label for="targetElement">目标元素:</label>
+        <input type="text" id="targetElement" placeholder="例如: H">
+        <label for="elementMass" style="margin-top: 0.5rem;">该元素质量 (g):</label>
+        <input type="number" id="elementMass" placeholder="例如: 2" step="any">
+    </div>
+
+    <div id="error-msg" class="error-msg"></div>
+    <button id="calculate-btn">开始计算</button>
+
+    <div id="result-container" class="result-container">
+        <h3>计算结果</h3>
+        <table class="result-table">
+            <thead>
+                <tr>
+                    <th>元素</th>
+                    <th>原子数</th>
+                    <th>质量 (g)</th>
+                </tr>
+            </thead>
+            <tbody id="result-body">
+                <!-- 结果将插入这里 -->
+            </tbody>
+        </table>
+        <div id="total-mass-display" class="total-mass-display"></div>
+    </div>
+</div>
+
+<script>
+    // --- 1. 元素周期表数据 (部分常用元素) ---
+    // 在实际生产环境中，这通常是一个更大的 JSON 文件或库
+    const ATOMIC_MASSES = {
+        // "H": 1.008, "He": 4.0026, "Li": 6.94, "Be": 9.0122, "B": 10.81, "C": 12.011,
+        // "N": 14.007, "O": 15.999, "F": 18.998, "Ne": 20.180, "Na": 22.990, "Mg": 24.305,
+        // "Al": 26.982, "Si": 28.085, "P": 30.974, "S": 32.06, "Cl": 35.45, "K": 39.098,
+        // "Ar": 39.948, "Ca": 40.078, "Fe": 55.845, "Cu": 63.546, "Zn": 65.38, "Br": 79.904,
+        // "Ag": 107.87, "I": 126.90, "Ba": 137.33, "Pb": 207.2, "Mn": 54.938, "Cr": 51.996
+        
+        'H': 1.008, 'He': 4.003, 'Li': 6.941, 'Be': 9.012, 'B': 10.811,
+        'C': 12.011, 'N': 14.007, 'O': 15.999, 'F': 18.998, 'Ne': 20.180,
+        'Na': 22.990, 'Mg': 24.305, 'Al': 26.982, 'Si': 28.086, 'P': 30.974,
+        'S': 32.065, 'Cl': 35.453, 'Ar': 39.948, 'K': 39.098, 'Ca': 40.078,
+        'Sc': 44.956, 'Ti': 47.867, 'V': 50.942, 'Cr': 51.996, 'Mn': 54.938,
+        'Fe': 55.845, 'Co': 58.933, 'Ni': 58.693, 'Cu': 63.546, 'Zn': 65.38,
+        'Ga': 69.723, 'Ge': 72.630, 'As': 74.922, 'Se': 78.971, 'Br': 79.904,
+        'Kr': 83.798, 'Rb': 85.468, 'Sr': 87.62, 'Y': 88.906, 'Zr': 91.224,
+        'Nb': 92.906, 'Mo': 95.95, 'Tc': 98, 'Ru': 101.07, 'Rh': 102.906,
+        'Pd': 106.42, 'Ag': 107.868, 'Cd': 112.414, 'In': 114.818, 'Sn': 118.710,
+        'Sb': 121.760, 'Te': 127.60, 'I': 126.904, 'Xe': 131.293, 'Cs': 132.905,
+        'Ba': 137.327, 'La': 138.905, 'Ce': 140.116, 'Pr': 140.908, 'Nd': 144.242,
+        'Pm': 145, 'Sm': 150.36, 'Eu': 151.964, 'Gd': 157.25, 'Tb': 158.925,
+        'Dy': 162.500, 'Ho': 164.930, 'Er': 167.259, 'Tm': 168.934, 'Yb': 173.045,
+        'Lu': 174.967, 'Hf': 178.49, 'Ta': 180.948, 'W': 183.84, 'Re': 186.207,
+        'Os': 190.23, 'Ir': 192.217, 'Pt': 195.084, 'Au': 196.967, 'Hg': 200.592,
+        'Tl': 204.383, 'Pb': 207.2, 'Bi': 208.980, 'Po': 209, 'At': 210,
+        'Rn': 222, 'Fr': 223, 'Ra': 226, 'Ac': 227, 'Th': 232.038,
+        'Pa': 231.036, 'U': 238.029, 'Np': 237, 'Pu': 244, 'Am': 243,
+        'Cm': 247, 'Bk': 247, 'Cf': 251, 'Es': 252, 'Fm': 257, 'Md': 258,
+        'No': 259, 'Lr': 262, 'Rf': 267, 'Db': 268, 'Sg': 271, 'Bh': 272,
+        'Hs': 270, 'Mt': 276, 'Ds': 281, 'Rg': 280, 'Cn': 285, 'Nh': 284,
+        'Fl': 289, 'Mc': 288, 'Lv': 293, 'Ts': 294, 'Og': 294
+    };
+
+    // --- 2. 核心逻辑函数 ---
+
+    /**
+     * 解析化学式
+     * @param {string} formula - 化学式字符串，如 "H2O" 或 "Ca(OH)2"
+     * @returns {Object} - 包含元素及其摩尔数的对象，如 {H: 2, O: 1}
+     */
+    function parseFormula(formula) {
+        // 简单的正则表达式，支持括号嵌套
+        // 匹配元素符号 (大写字母+可选小写字母) 和 数量 (可选数字)
+        const regex = /([A-Z][a-z]*)(\d*)|(\()|(\))(\d*)/g;
+        
+        let stack = [{}]; // 使用栈来处理括号
+        let match;
+
+        while ((match = regex.exec(formula)) !== null) {
+            if (match[0] === '(') {
+                // 遇到左括号，压入新层级
+                stack.push({});
+            } else if (match[0].startsWith(')')) {
+                // 遇到右括号，弹出顶层并乘以系数
+                const group = stack.pop();
+                const multiplier = parseInt(match[5] || '1');
+                const currentLayer = stack[stack.length - 1];
+                
+                for (let elem in group) {
+                    currentLayer[elem] = (currentLayer[elem] || 0) + group[elem] * multiplier;
+                }
+            } else {
+                // 匹配到元素
+                const element = match[1];
+                const count = parseInt(match[2] || '1');
+                const currentLayer = stack[stack.length - 1];
+                currentLayer[element] = (currentLayer[element] || 0) + count;
+            }
+        }
+
+        if (stack.length > 1) {
+            throw new Error("化学式括号不匹配");
+        }
+
+        return stack[0];
+    }
+
+    /**
+     * 计算质量分布
+     * @param {string} formula - 化学式
+     * @param {Object} params - 参数字典 {total_mass: number} 或 {element_mass: number, element: string}
+     * @returns {Object} - 包含每个元素质量的字典
+     */
+    function calculate_masses(formula, params) {
+        // 1. 解析化学式
+        const composition = parseFormula(formula);
+        
+        // 2. 验证元素是否存在于数据库中
+        for (let elem in composition) {
+            if (!ATOMIC_MASSES[elem]) {
+                throw new Error(`未知元素: ${elem}`);
+            }
+        }
+
+        // 3. 计算摩尔质量
+        let molarMass = 0;
+        for (let elem in composition) {
+            molarMass += composition[elem] * ATOMIC_MASSES[elem];
+        }
+
+        let scaleFactor = 0;
+
+        // 4. 根据输入条件计算缩放因子
+        if (params.total_mass !== undefined) {
+            // 模式 A: 已知总质量 -> 求各元素质量
+            scaleFactor = params.total_mass / molarMass;
+        } else if (params.element_mass !== undefined && params.element) {
+            // 模式 B: 已知某元素质量 -> 求总质量及其他
+            const targetElem = params.element;
+            if (!composition[targetElem]) {
+                throw new Error(`化学式 ${formula} 中不包含元素 ${targetElem}`);
+            }
+            // 目标元素质量 = 摩尔数 * 原子质量 * 摩尔数(系数)
+            // 系数 = 目标质量 / (摩尔数 * 原子质量)
+            const targetMolarContribution = composition[targetElem] * ATOMIC_MASSES[targetElem];
+            scaleFactor = params.element_mass / targetMolarContribution;
+        } else {
+            throw new Error("参数不完整");
+        }
+
+        // 5. 计算最终结果
+        const result = {};
+        for (let elem in composition) {
+            // 元素质量 = 元素摩尔数 * 原子质量 * 缩放因子(即物质的量)
+            result[elem] = math.round(composition[elem] * ATOMIC_MASSES[elem] * scaleFactor, 4);
+        }
+
+        return {
+            elements: result,
+            totalMass: math.round(molarMass * scaleFactor, 4), // 重新计算总质量以防浮点误差
+            composition: composition
+        };
+    }
+
+    // --- 3. 用户界面交互逻辑 ---
+
+    function toggleInputMode() {
+        const mode = document.querySelector('input[name="calcMode"]:checked').value;
+        const totalDiv = document.getElementById('input-area-total');
+        const elemDiv = document.getElementById('input-area-element');
+        const errorMsg = document.getElementById('error-msg');
+
+        errorMsg.style.display = 'none';
+
+        if (mode === 'total') {
+            totalDiv.style.display = 'block';
+            elemDiv.style.display = 'none';
+        } else {
+            totalDiv.style.display = 'none';
+            elemDiv.style.display = 'block';
+        }
+    }
+
+    function handleCalculation() {
+        const formulaInput = document.getElementById('formula').value.trim();
+        const mode = document.querySelector('input[name="calcMode"]:checked').value;
+        const errorMsg = document.getElementById('error-msg');
+        const resultContainer = document.getElementById('result-container');
+        const resultBody = document.getElementById('result-body');
+        const totalMassDisplay = document.getElementById('total-mass-display');
+
+        // 重置界面
+        errorMsg.style.display = 'none';
+        resultContainer.style.display = 'none';
+        resultBody.innerHTML = '';
+        totalMassDisplay.textContent = '';
+
+        try {
+            if (!formulaInput) throw new Error("请输入化学式");
+
+            let params = {};
+            
+            if (mode === 'total') {
+                const mass = parseFloat(document.getElementById('totalMass').value);
+                if (isNaN(mass) || mass <= 0) throw new Error("请输入有效的总质量数值");
+                params = { total_mass: mass };
+            } else {
+                const elem = document.getElementById('targetElement').value.trim();
+                const mass = parseFloat(document.getElementById('elementMass').value);
+                if (!elem) throw new Error("请输入目标元素符号");
+                if (isNaN(mass) || mass <= 0) throw new Error("请输入有效的元素质量数值");
+                // 统一转为大写
+                params = { element_mass: mass, element: elem.charAt(0).toUpperCase() + elem.slice(1).toLowerCase() };
+            }
+
+            // 调用核心计算函数
+            const result = calculate_masses(formulaInput, params);
+
+            // 渲染结果
+            for (let elem in result.elements) {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${elem}</td>
+                    <td>${result.composition[elem]}</td>
+                    <td>${result.elements[elem]} g</td>
+                `;
+                resultBody.appendChild(row);
+            }
+
+            totalMassDisplay.textContent = `总质量: ${result.totalMass} g`;
+            resultContainer.style.display = 'block';
+
+        } catch (err) {
+            errorMsg.textContent = err.message;
+            errorMsg.style.display = 'block';
+        }
+    }
+
+    // --- 4. DOM 加载完成后绑定事件 ---
+    document.addEventListener('DOMContentLoaded', function() {
+        // 绑定计算按钮点击事件
+        document.getElementById('calculate-btn').addEventListener('click', handleCalculation);
+
+        // 绑定单选按钮变化事件
+        document.querySelectorAll('input[name="calcMode"]').forEach(radio => {
+            radio.addEventListener('change', toggleInputMode);
+        });
+
+        // 初始化界面状态
+        toggleInputMode();
+    });
+</script>
+
+</body>
+</html>
+
+
